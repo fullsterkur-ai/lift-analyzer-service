@@ -5,10 +5,16 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "aio-pika>=10.2.3",
     "fastapi[standard]>=0.165.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
 ]
 
 [dependency-groups]
 dev = [
     "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+indent-width = 2
