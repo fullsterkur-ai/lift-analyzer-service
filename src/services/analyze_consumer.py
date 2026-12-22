@@ -9,7 +9,13 @@ from aio_pika.abc import AbstractIncomingMessage
 from azure.core.exceptions import ResourceNotFoundError
 
 from src.core.logger import logger
-from src.services.analyze import analyze_video
+from src.services.analyze import (
+  analyze_video,
+  complete_analysis_by_id,
+  create_analysis,
+  mark_analysis_as_started,
+  update_analysis_status,
+)
 
 from .blob_storage import download_blob
 from .mq import get_channel, get_mq_connection
@@ -38,13 +44,19 @@ class AnalyzeConsumer:
         action = body["action"]
         # TODO: get the exercise from bff records instead
         exercise = "deadlift"
+        await create_analysis(analysis_id, exercise)
 
         if action == "process.start":
+          await update_analysis_status(analysis_id, "blob.download.start")
           blob = await download_blob(self.blob_container_name, analysis_id)
-          logger.info(f"Analysis start for process {analysis_id}")
+          await update_analysis_status(analysis_id, "blob.download.done")
+          await mark_analysis_as_started(analysis_id)
           stream = cast(cv2.IStreamReader, io.BytesIO(blob))
-          await asyncio.to_thread(analyze_video, stream, exercise)
-
+          await update_analysis_status(analysis_id, "analysis.start")
+          results = await asyncio.to_thread(
+            analyze_video, analysis_id, stream, exercise
+          )
+          await complete_analysis_by_id(analysis_id, results)
         else:
           raise ValueError(f"Invalid action for queue consume: {action}")
     except ResourceNotFoundError:

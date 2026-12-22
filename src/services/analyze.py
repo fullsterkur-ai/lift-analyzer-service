@@ -1,3 +1,5 @@
+import json
+
 import cv2
 from cv2 import IStreamReader
 
@@ -7,9 +9,77 @@ from src.core.metrics.mediapipe_metrics import MediapipeMetrics
 from src.core.strategies.estimation_strategy_manager import EstimationStrategyManager
 from src.core.strategies.mediapipe import MediaPipeEstimationStrategy
 from src.core.videosource import VideoSource
+from src.services.redis import redis_client
 from src.utils.biomechanics import get_rep_ranges
 
+CACHE_PREFIX = "lift-analyzer-service:analyze:"
+
 strategy_manager = EstimationStrategyManager()
+
+
+def get_analysis_key(analysis_id: str):
+  return f"{CACHE_PREFIX}{analysis_id}"
+
+
+async def get_analysis(analysis_id: str) -> dict | None:
+  res = await redis_client.get(get_analysis_key(analysis_id))
+  if not res:
+    return None
+  try:
+    return json.loads(res)
+  except json.JSONDecodeError:
+    logger.error(f"Invalid JSON for analysis {analysis_id}")
+    return None
+
+
+async def create_analysis(analysis_id: str, exercise: str):
+  analysis_key = get_analysis_key(analysis_id)
+  await redis_client.set(
+    analysis_key,
+    json.dumps(
+      {
+        "analysis_id": analysis_id,
+        "exercise": exercise,
+        "completed": False,
+        "started": False,
+        "status": "pending",
+        "results": None,
+      }
+    ),
+  )
+  logger.info(f"Created analysis [analysis_id: {analysis_id}, exercise: {exercise}]")
+
+
+async def mark_analysis_as_started(analysis_id: str):
+  await update_analysis(analysis_id, started=True)
+  logger.info(f"Started analysis [analysis_id: {analysis_id}]")
+
+
+async def complete_analysis_by_id(analysis_id: str, results: dict):
+  await update_analysis(analysis_id, completed=True, results=results)
+  logger.debug(
+    f"Analysis completed analytics [analysis_id={analysis_id}, results={results}]"
+  )
+
+
+async def update_analysis_status(analysis_id: str, status: str):
+  await update_analysis(analysis_id, status=status)
+  logger.info(f"Analysis update [analysis_id: {analysis_id}, status: {status}]")
+
+
+def analyze_video(analysis_id: str, stream: IStreamReader, exercise: str):
+  videosource = VideoSource(stream, cv2.CAP_FFMPEG, [])
+  results = _process_videosource(videosource, exercise)
+  return results
+
+
+async def update_analysis(analysis_id: str, **kwargs):
+  analysis_key = get_analysis_key(analysis_id)
+  analysis = await get_analysis(analysis_id)
+  if not analysis:
+    raise LookupError("Analysis not found")
+  analysis.update(**kwargs)
+  await redis_client.set(analysis_key, json.dumps(analysis))
 
 
 def _process_videosource(source: VideoSource, exercise: str):
@@ -46,10 +116,3 @@ def _process_videosource(source: VideoSource, exercise: str):
     "peak_velocity": peak_velocity,
     "rpe": rpe,
   }
-
-
-def analyze_video(stream: IStreamReader, exercise: str):
-  videosource = VideoSource(stream, cv2.CAP_FFMPEG, [])
-  analytics = _process_videosource(videosource, exercise)
-  # log for now
-  logger.info(analytics)
