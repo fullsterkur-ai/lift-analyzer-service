@@ -2,6 +2,7 @@ import asyncio
 import io
 import json
 from typing import cast
+from uuid import UUID
 
 import cv2
 from aio_pika import Channel, Connection
@@ -40,10 +41,14 @@ class AnalyzeConsumer:
       async with message.process():
         logger.debug(f"Received analysis request [ body: {message.body} ]")
         body = json.loads(message.body)
-        analysis_id = body["analysisId"]
+        analysis_id = UUID(body["analysisId"], version=4)
         action = body["action"]
         # TODO: get the exercise from bff records instead
         exercise = "deadlift"
+        if (not analysis_id) or (not action) or (not exercise):
+          return logger.warning(
+            "analysis_id, action or exercise is not present in the body. Skipping..."
+          )
         await create_analysis(analysis_id, exercise)
 
         if action == "process.start":

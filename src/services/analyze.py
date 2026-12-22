@@ -1,4 +1,5 @@
 import json
+from uuid import UUID
 
 import cv2
 from cv2 import IStreamReader
@@ -17,11 +18,11 @@ CACHE_PREFIX = "lift-analyzer-service:analyze:"
 strategy_manager = EstimationStrategyManager()
 
 
-def get_analysis_key(analysis_id: str):
+def get_analysis_key(analysis_id: UUID):
   return f"{CACHE_PREFIX}{analysis_id}"
 
 
-async def get_analysis(analysis_id: str) -> dict | None:
+async def get_analysis(analysis_id: UUID) -> dict | None:
   res = await redis_client.get(get_analysis_key(analysis_id))
   if not res:
     return None
@@ -32,13 +33,13 @@ async def get_analysis(analysis_id: str) -> dict | None:
     return None
 
 
-async def create_analysis(analysis_id: str, exercise: str):
+async def create_analysis(analysis_id: UUID, exercise: str):
   analysis_key = get_analysis_key(analysis_id)
   await redis_client.set(
     analysis_key,
     json.dumps(
       {
-        "analysis_id": analysis_id,
+        "analysis_id": str(analysis_id),
         "exercise": exercise,
         "completed": False,
         "started": False,
@@ -50,30 +51,30 @@ async def create_analysis(analysis_id: str, exercise: str):
   logger.info(f"Created analysis [analysis_id: {analysis_id}, exercise: {exercise}]")
 
 
-async def mark_analysis_as_started(analysis_id: str):
+async def mark_analysis_as_started(analysis_id: UUID):
   await update_analysis(analysis_id, started=True)
   logger.info(f"Started analysis [analysis_id: {analysis_id}]")
 
 
-async def complete_analysis_by_id(analysis_id: str, results: dict):
+async def complete_analysis_by_id(analysis_id: UUID, results: dict):
   await update_analysis(analysis_id, completed=True, results=results)
   logger.debug(
     f"Analysis completed analytics [analysis_id={analysis_id}, results={results}]"
   )
 
 
-async def update_analysis_status(analysis_id: str, status: str):
+async def update_analysis_status(analysis_id: UUID, status: str):
   await update_analysis(analysis_id, status=status)
   logger.info(f"Analysis update [analysis_id: {analysis_id}, status: {status}]")
 
 
-def analyze_video(analysis_id: str, stream: IStreamReader, exercise: str):
+def analyze_video(analysis_id: UUID, stream: IStreamReader, exercise: str):
   videosource = VideoSource(stream, cv2.CAP_FFMPEG, [])
   results = _process_videosource(videosource, exercise)
   return results
 
 
-async def update_analysis(analysis_id: str, **kwargs):
+async def update_analysis(analysis_id: UUID, **kwargs):
   analysis_key = get_analysis_key(analysis_id)
   analysis = await get_analysis(analysis_id)
   if not analysis:
