@@ -1,4 +1,5 @@
 import asyncio
+import io
 import json
 from typing import cast
 
@@ -8,6 +9,7 @@ from aio_pika.abc import AbstractIncomingMessage
 from azure.core.exceptions import ResourceNotFoundError
 
 from src.core.logger import logger
+from src.services.analyze import analyze_video
 
 from .blob_storage import download_blob
 from .mq import get_channel, get_mq_connection
@@ -34,18 +36,14 @@ class AnalyzeConsumer:
         body = json.loads(message.body)
         analysis_id = body["analysisId"]
         action = body["action"]
+        # TODO: get the exercise from bff records instead
+        exercise = "deadlift"
 
         if action == "process.start":
           blob = await download_blob(self.blob_container_name, analysis_id)
           logger.info(f"Analysis start for process {analysis_id}")
-
-          import io
-
           stream = cast(cv2.IStreamReader, io.BytesIO(blob))
-          cap = cv2.VideoCapture(stream, cv2.CAP_FFMPEG, [])
-          logger.debug(
-            f"Open video capture [analysis_id: {analysis_id}, isOpened: {cap.isOpened()}]"
-          )
+          await asyncio.to_thread(analyze_video, stream, exercise)
 
         else:
           raise ValueError(f"Invalid action for queue consume: {action}")
