@@ -1,4 +1,6 @@
+import asyncio
 import json
+from enum import StrEnum
 from uuid import UUID
 
 import cv2
@@ -20,6 +22,15 @@ strategy_manager = EstimationStrategyManager()
 
 def get_analysis_key(analysis_id: UUID):
   return f"{CACHE_PREFIX}{analysis_id}"
+
+
+class AnalysisStatus(StrEnum):
+  BLOB_DOWNLOAD = "blob.download"
+  ANALYSIS_START = "analysis.start"
+  VIDEO_CAPTURE = "video.capture"
+  VIDEO_ANALYSIS = "video.analysis"
+  METRICS_GET = "metrics.get"
+  METRICS_CALCULATE = "metrics.calculate"
 
 
 async def get_analysis(analysis_id: UUID) -> dict | None:
@@ -63,14 +74,19 @@ async def complete_analysis_by_id(analysis_id: UUID, results: dict):
   )
 
 
-async def update_analysis_status(analysis_id: UUID, status: str):
-  await update_analysis(analysis_id, status=status)
-  logger.info(f"Analysis update [analysis_id: {analysis_id}, status: {status}]")
+async def update_analysis_status(analysis_id: UUID, status: AnalysisStatus):
+  await update_analysis(analysis_id, status=status.value)
+  logger.info(f"Analysis update [analysis_id: {analysis_id}, status: {status.value}]")
 
 
-def analyze_video(analysis_id: UUID, stream: IStreamReader, exercise: str):
+def analyze_video(
+  analysis_id: UUID,
+  stream: IStreamReader,
+  exercise: str,
+  loop: asyncio.AbstractEventLoop,
+):
   videosource = VideoSource(stream, cv2.CAP_FFMPEG, [])
-  results = _process_videosource(videosource, exercise)
+  results = _process_videosource(analysis_id, videosource, exercise, loop)
   return results
 
 
@@ -83,15 +99,23 @@ async def update_analysis(analysis_id: UUID, **kwargs):
   await redis_client.set(analysis_key, json.dumps(analysis))
 
 
-def _process_videosource(source: VideoSource, exercise: str):
+def _process_videosource(
+  analysis_id: UUID, source: VideoSource, exercise: str, loop: asyncio.AbstractEventLoop
+):
   metrics = MediapipeMetrics()
   estimation_strat = MediaPipeEstimationStrategy()
 
+  asyncio.run_coroutine_threadsafe(
+    update_analysis_status(analysis_id, AnalysisStatus.VIDEO_CAPTURE), loop
+  )
   source.capture_video()
   source.reset_playback()
   metrics.reset_metrics()
 
   estimated = []
+  asyncio.run_coroutine_threadsafe(
+    update_analysis_status(analysis_id, AnalysisStatus.VIDEO_ANALYSIS), loop
+  )
   while not source.playback_is_empty():
     frame, timestamp, _ = source.next()
     frame, estimations = estimation_strat.estimate(frame, timestamp // 1_000_000)
@@ -102,10 +126,16 @@ def _process_videosource(source: VideoSource, exercise: str):
   #   self.height_var.get() / 100.0, [(f, e) for f, e, _ in estimated]
   # )
 
+  asyncio.run_coroutine_threadsafe(
+    update_analysis_status(analysis_id, AnalysisStatus.METRICS_GET), loop
+  )
   history = None
   for frame, estimations, timestamp in estimated:
     history = metrics.get_metrics(frame, estimations, timestamp)
 
+  asyncio.run_coroutine_threadsafe(
+    update_analysis_status(analysis_id, AnalysisStatus.METRICS_CALCULATE), loop
+  )
   rep_ranges = get_rep_ranges(exercise, history)
   average_velocity = metrics.get_average_velocity(history, rep_ranges)
   peak_velocity = metrics.get_peak_velocity(history, rep_ranges)

@@ -11,6 +11,7 @@ from azure.core.exceptions import ResourceNotFoundError
 
 from src.core.logger import logger
 from src.services.analyze import (
+  AnalysisStatus,
   analyze_video,
   complete_analysis_by_id,
   create_analysis,
@@ -52,14 +53,13 @@ class AnalyzeConsumer:
         await create_analysis(analysis_id, exercise)
 
         if action == "process.start":
-          await update_analysis_status(analysis_id, "blob.download.start")
+          await update_analysis_status(analysis_id, AnalysisStatus.BLOB_DOWNLOAD)
           blob = await download_blob(self.blob_container_name, analysis_id)
-          await update_analysis_status(analysis_id, "blob.download.done")
           await mark_analysis_as_started(analysis_id)
           stream = cast(cv2.IStreamReader, io.BytesIO(blob))
-          await update_analysis_status(analysis_id, "analysis.start")
+          await update_analysis_status(analysis_id, AnalysisStatus.ANALYSIS_START)
           results = await asyncio.to_thread(
-            analyze_video, analysis_id, stream, exercise
+            analyze_video, analysis_id, stream, exercise, asyncio.get_running_loop()
           )
           await complete_analysis_by_id(analysis_id, results)
         else:
