@@ -23,9 +23,9 @@
 
 ## Tech Stack
 
-| <img src="https://raw.githubusercontent.com/github/explore/main/topics/python/python.png" width="60" /> | <img src="https://raw.githubusercontent.com/github/explore/main/topics/opencv/opencv.png" width="60" /> | <img src="https://mediapipe.dev/images/mediapipe_small.png" width="60" /> | <img src="https://raw.githubusercontent.com/github/explore/main/topics/tensorflow/tensorflow.png" width="60" /> | <img src="https://raw.githubusercontent.com/github/explore/main/topics/fastapi/fastapi.png" width="60" /> |
-|:---:|:---:|:---:|:---:|:---:|
-| **Python**<br>Language the service is built in. | **OpenCV**<br>Reads and processes video frames before they're passed to the pose model. | **MediaPipe**<br>Tracks body and barbell landmarks from video to analyze lift form. | **TensorFlow**<br>Trains and runs the models that score lift technique and detect faults. | **FastAPI**<br>Serves the analysis to the Mobile app over HTTP. |
+| <img src="https://raw.githubusercontent.com/github/explore/main/topics/python/python.png" width="60" /> | <img src="https://raw.githubusercontent.com/github/explore/main/topics/opencv/opencv.png" width="60" /> |      <img src="https://mediapipe.dev/images/mediapipe_small.png" width="60" />      | <img src="https://raw.githubusercontent.com/github/explore/main/topics/tensorflow/tensorflow.png" width="60" /> | <img src="https://raw.githubusercontent.com/github/explore/main/topics/fastapi/fastapi.png" width="60" /> |
+| :-----------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------: |
+|                             **Python**<br>Language the service is built in.                             |         **OpenCV**<br>Reads and processes video frames before they're passed to the pose model.         | **MediaPipe**<br>Tracks body and barbell landmarks from video to analyze lift form. |            **TensorFlow**<br>Trains and runs the models that score lift technique and detect faults.            |                      **FastAPI**<br>Serves the analysis to the Mobile app over HTTP.                      |
 
 ---
 
@@ -35,6 +35,8 @@
 
 - [Python](https://www.python.org/downloads/)
 - [UV](https://docs.astral.sh/uv/getting-started/installation/)
+- [Redis](https://redis.io/)
+- [RabbitMQ](https://www.rabbitmq.com)
 
 ### Installation
 
@@ -51,8 +53,10 @@
    ```
    python .githooks/prepare.py
    ```
-   
+
 ### Running the Service
+
+Ensure the necessary services are running (bullmq, redis). Then simply run the following command
 
 ```
 uv run fastapi dev --port 8001
@@ -64,15 +68,14 @@ uv run fastapi dev --port 8001
 
 The following commands are available for formatting and linting the codebase.
 
-| Command | Description |
-|---|---|
-| `uv run ruff format --check .` | Check code formatting |
-| `uv run ruff format .` | Automatically format code |
-| `uv run ruff check .` | Check for linting issues |
-| `uv run ruff check --fix .` | Automatically fix linting issues |
+| Command                        | Description                      |
+| ------------------------------ | -------------------------------- |
+| `uv run ruff format --check .` | Check code formatting            |
+| `uv run ruff format .`         | Automatically format code        |
+| `uv run ruff check .`          | Check for linting issues         |
+| `uv run ruff check --fix .`    | Automatically fix linting issues |
 
 ---
-
 
 ## Project Structure
 
