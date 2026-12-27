@@ -179,8 +179,11 @@ class MediapipeMetrics(BaseMetrics):
     v = -metrics["velocity"]
     if len(v) == 0 or len(rep_ranges) == 0:
       return 0
-    velocities_per_rep = [statistics.mean(v[repr[0] : repr[1]]) for repr in rep_ranges]
-    # return the instance with highest velocity
+    velocities_per_rep = [
+      statistics.mean(v[start:end])
+      for start, end in rep_ranges
+      if len(v[start:end]) > 0
+    ]  # return the instance with highest velocity
     return max(velocities_per_rep)
 
   def get_peak_velocity(self, metrics, rep_ranges) -> float:
