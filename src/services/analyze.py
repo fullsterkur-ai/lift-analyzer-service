@@ -44,8 +44,19 @@ async def get_analysis(analysis_id: UUID) -> dict | None:
     return None
 
 
-async def create_analysis(analysis_id: UUID, exercise: str):
+async def create_analysis(analysis_id: UUID, exercise: str) -> bool:
   analysis_key = get_analysis_key(analysis_id)
+
+  pre_existing_analysis = await get_analysis(analysis_id)
+  if pre_existing_analysis and (
+    not pre_existing_analysis.get("completed") or pre_existing_analysis.get("success")
+  ):
+    logger.info(
+      f"Analysis skipped due to already existing item [ analysis_id: {analysis_id} ]"
+    )
+    logger.debug(pre_existing_analysis)
+    return False
+
   await redis_client.set(
     analysis_key,
     json.dumps(
@@ -53,13 +64,15 @@ async def create_analysis(analysis_id: UUID, exercise: str):
         "analysis_id": str(analysis_id),
         "exercise": exercise,
         "completed": False,
-        "started": False,
+        "started": True,
+        "success": False,
         "status": "pending",
         "results": None,
       }
     ),
   )
   logger.info(f"Created analysis [analysis_id: {analysis_id}, exercise: {exercise}]")
+  return True
 
 
 async def mark_analysis_as_started(analysis_id: UUID):
@@ -68,7 +81,7 @@ async def mark_analysis_as_started(analysis_id: UUID):
 
 
 async def complete_analysis_by_id(analysis_id: UUID, results: dict):
-  await update_analysis(analysis_id, completed=True, results=results)
+  await update_analysis(analysis_id, completed=True, success=True, results=results)
   logger.debug(
     f"Analysis completed analytics [analysis_id={analysis_id}, results={results}]"
   )

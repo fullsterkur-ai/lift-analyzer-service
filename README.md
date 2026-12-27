@@ -41,18 +41,30 @@
 ### Installation
 
 1. Clone the repo
-   ```
-   git clone https://github.com/fullsterkur-ai/lift-analyzer-service.git
-   cd lift-analyzer-service
-   ```
+
+```bash
+git clone https://github.com/fullsterkur-ai/lift-analyzer-service.git
+cd lift-analyzer-service
+```
+
 2. Setup project environment
-   ```
-   uv sync
-   ```
+
+```bash
+uv sync
+```
+
 3. Prepare dev tooling
-   ```
-   python .githooks/prepare.py
-   ```
+
+```bash
+python .githooks/prepare.py
+```
+
+4. Create configuration file
+
+```bash
+mv .env.example .env
+# set the necessary values in the .env file
+```
 
 ### Running the Service
 
